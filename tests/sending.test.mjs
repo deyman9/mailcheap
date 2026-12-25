@@ -126,16 +126,16 @@ test("from names are quoted, encoded, and can't inject headers", () => {
 });
 
 test("a campaign pauses over the pause level and blocks its account over the block level", () => {
-	assert.equal(LIMITS.pause.bounceRate, 0.025);
-	assert.equal(LIMITS.block.complaintRate, 0.003);
+	assert.equal(LIMITS.pause.bounceRate, 0.08);
+	assert.equal(LIMITS.block.complaintRate, 0.005);
 
 	assert.equal(getCampaignRateProblem(), null);
-	assert.equal(getCampaignRateProblem({ sent: 100, bounced: 4, complained: 1 }), null);
-	assert.equal(getCampaignRateProblem({ sent: 100, bounced: 5 }).level, "pause");
-	assert.equal(getCampaignRateProblem({ sent: 100, bounced: 10 }).level, "block");
-	assert.equal(getCampaignRateProblem({ sent: 1000, complained: 1 }), null, "one complaint never pauses");
-	assert.equal(getCampaignRateProblem({ sent: 5000, bounced: 124, complained: 4 }), null);
-	assert.equal(getCampaignRateProblem({ sent: 100, bounced: 10 }).reason, "Bounce rate of 10.00% on a campaign (limit 5.00%)");
+	assert.equal(getCampaignRateProblem({ sent: 100, bounced: 79, complained: 4 }), null);
+	assert.equal(getCampaignRateProblem({ sent: 900, bounced: 80 }).level, "pause");
+	assert.equal(getCampaignRateProblem({ sent: 500, bounced: 100 }).level, "block");
+	assert.equal(getCampaignRateProblem({ sent: 100, complained: 1 }), null, "one complaint never pauses");
+	assert.equal(getCampaignRateProblem({ sent: 5000, bounced: 399, complained: 19 }), null);
+	assert.equal(getCampaignRateProblem({ sent: 500, bounced: 100 }).reason, "Bounce rate of 20.00% on a campaign (limit 10.00%)");
 });
 
 test("SES errors map to retry later, pause the campaign, or fail one message", () => {

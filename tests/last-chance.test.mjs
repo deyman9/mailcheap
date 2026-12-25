@@ -122,8 +122,8 @@ test("last-chance emails keep their own counters but share the pause limits", ()
 	assert.equal(getCampaignStatsPath("last-chance"), "lastChance");
 
 	const level = (stats, lastChance) => getCampaignRateProblem(stats, lastChance)?.level ?? null;
-	assert.equal(level({ sent: 900, complained: 1 }), null);
-	assert.equal(level({ sent: 900, complained: 1 }, { sent: 100, complained: 1 }), "pause", "2 complaints in all");
-	assert.equal(level({ sent: 400, bounced: 4 }, { sent: 100, bounced: 9 }), "pause", "13 bounces of 500 in all, at 2.60%");
-	assert.equal(level({ sent: 400, bounced: 4 }, undefined), null);
+	assert.equal(level({ sent: 900, complained: 3 }), null);
+	assert.equal(level({ sent: 900, complained: 3 }, { sent: 100, complained: 2 }), "pause", "5 complaints in all");
+	assert.equal(level({ sent: 700, bounced: 60 }, { sent: 200, bounced: 21 }), "pause", "81 bounces of 900 in all, at 9.00%");
+	assert.equal(level({ sent: 700, bounced: 60 }, undefined), null);
 });

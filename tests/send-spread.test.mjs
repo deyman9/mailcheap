@@ -225,7 +225,7 @@ describe("a domain's Gmail pace", () => {
 		await addHistory(user, [
 			{ sentAt: day(-60), count: 3000 },
 			{ sentAt: day(-5), count: 1200 },
-			{ sentAt: day(-3), count: 400, bounced: 40 },
+			{ sentAt: day(-3), count: 400, bounced: 90 },
 		]);
 		const warm = await m.warmup.getSenderWarmup(account, domain, now);
 		assert.deepEqual([warm.cap, warm.best], [2400, 1200], "its 1,200 day; the one 60 days ago is too old, and bounces are a list's");
