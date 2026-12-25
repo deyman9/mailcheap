@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import mongoose from "mongoose";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LIMITS, POSTMASTER } from "../lib/config.js";
+import { POSTMASTER } from "../lib/config.js";
 import { decryptSecret } from "../lib/credentials.js";
 import {
 	buildDailyQuery,
@@ -252,14 +252,13 @@ describe("Postmaster Tools' answers", () => {
 });
 
 describe("thresholds", () => {
-	test("an account pauses from LIMITS' complaint pause level and blocks from its block level, 0.3%", () => {
-		assert.equal(POSTMASTER.pauseRate, LIMITS.pause.complaintRate);
-		assert.equal(POSTMASTER.blockRate, LIMITS.block.complaintRate);
+	test("an account pauses at 0.08% and blocks at 0.3%, Gmail's own line, whatever a send's complaint levels are", () => {
+		assert.equal(POSTMASTER.pauseRate, 0.0008);
 		assert.equal(POSTMASTER.blockRate, 0.003);
 		assert.equal(POSTMASTER.alertRate, 0.001);
 		assert.equal(judgeGmailRate(0), null);
-		assert.equal(judgeGmailRate(LIMITS.pause.complaintRate - 0.0001), null);
-		assert.equal(judgeGmailRate(LIMITS.pause.complaintRate), "pause");
+		assert.equal(judgeGmailRate(POSTMASTER.pauseRate - 0.0001), null);
+		assert.equal(judgeGmailRate(POSTMASTER.pauseRate), "pause");
 		assert.equal(judgeGmailRate(0.0029), "pause");
 		assert.equal(judgeGmailRate(0.003), "block", "at the block level, not only over it");
 		assert.equal(judgeGmailRate(0.02), "block");

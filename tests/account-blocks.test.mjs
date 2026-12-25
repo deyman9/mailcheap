@@ -288,15 +288,15 @@ describe("what blocks an account", () => {
 	test("complaints from contacts a form signed up in the last days pause a send, and never block the account", async () => {
 		const user = await customer("signup-complaints@example.com", { contacts: 3 });
 		const messages = await sentMessages(user, 100);
-		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: messages.slice(0, 3).map(({ _id }) => _id) } }, { $set: { recentSignup: true } });
-		for (const message of messages.slice(0, 3)) await event(user, message, { type: "complaint" });
-		assert.equal((await loadAccount(user)).status, "active", "3 of them over 7 days, all from new form signups");
-		await event(user, messages[3], { type: "complaint" });
+		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: messages.slice(0, 10).map(({ _id }) => _id) } }, { $set: { recentSignup: true } });
+		for (const message of messages.slice(0, 10)) await event(user, message, { type: "complaint" });
+		assert.equal((await loadAccount(user)).status, "active", "10 of them over 7 days, all from new form signups");
+		await event(user, messages[10], { type: "complaint" });
 		assert.equal((await loadAccount(user)).status, "active");
 
 		const id = await draft(user, "Signed up");
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(id, {})), { ok: true });
-		await m.Campaign.updateOne({ accountId: user.accountId, _id: id }, { $set: { "stats.sent": 100, "stats.complained": 4, "stats.signupComplained": 3 } });
+		await m.Campaign.updateOne({ accountId: user.accountId, _id: id }, { $set: { "stats.sent": 100, "stats.complained": 11, "stats.signupComplained": 10 } });
 		await runJobs(user);
 		const paused = await loadCampaign(user, id);
 		assert.deepEqual([paused.status, paused.pauseCode], ["paused", "high_rates"], "past the block level, a pause for its owner");
@@ -335,25 +335,26 @@ describe("what blocks an account", () => {
 		assert.equal(await m.Message.countDocuments({ accountId: user.accountId, campaignId: later, recentSignup: true }), 0, "4 days on, a contact like any other");
 	});
 
-	test("over 7 days: 1 complaint does nothing, 2 warn the owner, 3 over 0.3% block, each counted at once", async () => {
+	test("over 7 days: 4 complaints do nothing, 5 warn the owner, 10 over 0.5% block, each counted at once", async () => {
 		const user = await customer("complaints@example.com", { contacts: 0 });
 		const messages = await sentMessages(user, 100);
 		const subjectsSince = (index) => platformEmails.slice(index).map(({ to, subject }) => `${to.join(",")} ${subject}`);
 
 		let emailsBefore = platformEmails.length;
-		await event(user, messages[0], { type: "complaint" });
+		for (const message of messages.slice(0, 4)) await event(user, message, { type: "complaint" });
 		assert.deepEqual(subjectsSince(emailsBefore), ["complaints@example.com [MailCheap] Spam complaint"], "only the usual notice");
 
 		emailsBefore = platformEmails.length;
-		await event(user, messages[1], { type: "complaint" });
-		assert.equal((await loadAccount(user)).status, "active", "2 complaints never block");
+		await event(user, messages[4], { type: "complaint" });
 		assert.deepEqual(subjectsSince(emailsBefore), ["complaints@example.com [MailCheap] Bounces, complaints or refusals are high"]);
+		for (const message of messages.slice(5, 9)) await event(user, message, { type: "complaint" });
+		assert.equal((await loadAccount(user)).status, "active", "9 complaints never block");
 
 		emailsBefore = platformEmails.length;
-		await event(user, messages[2], { type: "complaint" });
+		await event(user, messages[9], { type: "complaint" });
 		const account = await loadAccount(user);
 		assert.deepEqual([account.status, account.pausedBy], ["paused", "rates"]);
-		assert.equal(account.pauseReason, "Complaint rate of 3.00% over the last 7 days (limit 0.30%)");
+		assert.equal(account.pauseReason, "Complaint rate of 10.00% over the last 7 days (limit 0.50%)");
 		assert.equal(alertsSince(emailsBefore).length, 1, "the owner; the admins stay off email");
 		assert.ok(await m.Alert.exists({ accountId: null, key: new RegExp(`^account-blocked:${user.accountId}:`) }), "on the admin page");
 	});
@@ -364,14 +365,14 @@ describe("what blocks an account", () => {
 		const other = await draft(user, "Other");
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(warned, {})), { ok: true });
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(other, {})), { ok: true });
-		await m.Campaign.updateOne({ accountId: user.accountId, _id: warned }, { $set: { "stats.sent": 100, "stats.bounced": 5 } });
+		await m.Campaign.updateOne({ accountId: user.accountId, _id: warned }, { $set: { "stats.sent": 1000, "stats.bounced": 90 } });
 
 		const emailsBefore = platformEmails.length;
 		assert.equal(sentCount(await runJobs(user)), 3, "the other campaign went out");
 		assert.equal((await loadAccount(user)).status, "active");
 		const paused = await loadCampaign(user, warned);
 		assert.deepEqual([paused.status, paused.pauseCode], ["paused", "high_rates"]);
-		assert.match(paused.pauseReason, /^Bounce rate of 5.00% on this campaign \(limit 2.50%\)\. Check where these contacts came from before you resume/);
+		assert.match(paused.pauseReason, /^Bounce rate of 9.00% on this campaign \(limit 8.00%\)\. Check where these contacts came from before you resume/);
 		assert.equal((await loadCampaign(user, other)).status, "sent");
 		const emails = platformEmails.slice(emailsBefore);
 		assert.deepEqual(emails.map(({ to, subject }) => [to, subject]), [[["campaign-warning@example.com"], "[MailCheap] Campaign paused"]], "no admin email");
@@ -387,12 +388,12 @@ describe("what blocks an account", () => {
 		const other = await draft(user, "Other");
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(bad, {})), { ok: true });
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(other, {})), { ok: true });
-		await m.Campaign.updateOne({ accountId: user.accountId, _id: bad }, { $set: { "stats.sent": 100, "stats.bounced": 10 } });
+		await m.Campaign.updateOne({ accountId: user.accountId, _id: bad }, { $set: { "stats.sent": 500, "stats.bounced": 100 } });
 
 		const emailsBefore = platformEmails.length;
 		assert.equal(sentCount(await runJobs(user)), 0);
 		const account = await loadAccount(user);
-		assert.deepEqual([account.status, account.pausedBy, account.pauseReason], ["paused", "campaign", "Bounce rate of 10.00% on a campaign (limit 5.00%)"]);
+		assert.deepEqual([account.status, account.pausedBy, account.pauseReason], ["paused", "campaign", "Bounce rate of 20.00% on a campaign (limit 10.00%)"]);
 		for (const id of [bad, other]) {
 			const campaign = await loadCampaign(user, id);
 			assert.deepEqual([campaign.status, campaign.pauseCode, campaign.pauseReason], ["paused", "account_blocked", "the account is blocked"]);
@@ -537,49 +538,49 @@ describe("unblocking", () => {
 		const user = await customer("resume-after-block@example.com", { contacts: 3 });
 		const id = await draft(user);
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(id, {})), { ok: true });
-		await m.Campaign.updateOne({ accountId: user.accountId, _id: id }, { $set: { "stats.sent": 50, "stats.bounced": 11 } });
+		await m.Campaign.updateOne({ accountId: user.accountId, _id: id }, { $set: { "stats.sent": 500, "stats.bounced": 110 } });
 		assert.equal(sentCount(await runJobs(user)), 0);
 		assert.deepEqual([(await loadAccount(user)).pausedBy, (await loadCampaign(user, id)).pauseCode], ["campaign", "account_blocked"]);
 
 		assert.deepEqual(await as(admin, () => m.admin.unblockAccountAction(String(user.accountId))), { ok: true });
 		assert.deepEqual(await as(user, () => m.campaigns.resumeCampaign(id)), { ok: true });
-		assert.equal(sentCount(await runJobs(user)), 3, "11 bounces out of its first 50 emails don't stop the rest");
+		assert.equal(sentCount(await runJobs(user)), 3, "110 bounces out of its first 500 emails don't stop the rest");
 		assert.equal((await loadAccount(user)).status, "active");
 		const sent = await loadCampaign(user, id);
-		assert.deepEqual([sent.status, sent.stats.bounced], ["sent", 11], "its report keeps them");
+		assert.deepEqual([sent.status, sent.stats.bounced], ["sent", 110], "its report keeps them");
 	});
 
 	test("once unblocked, a send's new bounces still block the account", async () => {
 		const user = await customer("bounces-after-unblock@example.com", { contacts: 3 });
 		const id = await draft(user);
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(id, {})), { ok: true });
-		await m.Campaign.updateOne({ accountId: user.accountId, _id: id }, { $set: { "stats.sent": 50, "stats.bounced": 11 } });
+		await m.Campaign.updateOne({ accountId: user.accountId, _id: id }, { $set: { "stats.sent": 500, "stats.bounced": 110 } });
 		await runJobs(user);
 		assert.deepEqual(await as(admin, () => m.admin.unblockAccountAction(String(user.accountId))), { ok: true });
 
-		await sendsAt(user, { at: new Date(), sent: 20, bounced: 10, campaignId: new mongoose.Types.ObjectId(id) });
+		await sendsAt(user, { at: new Date(), sent: 200, bounced: 100, campaignId: new mongoose.Types.ObjectId(id) });
 		assert.deepEqual(await as(user, () => m.campaigns.resumeCampaign(id)), { ok: true });
 		assert.equal(sentCount(await runJobs(user)), 0);
 		const account = await loadAccount(user);
-		assert.deepEqual([account.status, account.pausedBy, account.pauseReason], ["paused", "campaign", "Bounce rate of 50.00% on a campaign (limit 5.00%)"]);
+		assert.deepEqual([account.status, account.pausedBy, account.pauseReason], ["paused", "campaign", "Bounce rate of 50.00% on a campaign (limit 10.00%)"]);
 	});
 
 	test("once unblocked, the 7-day check adds up only the emails sent since", async () => {
 		const user = await customer("week-after-unblock@example.com", { contacts: 0 });
-		await sendsAt(user, { at: new Date(Date.now() - 3_600_000), sent: 50, bounced: 11 });
+		await sendsAt(user, { at: new Date(Date.now() - 3_600_000), sent: 500, bounced: 110 });
 		await m.health.checkAccountHealth(user.accountId, { isUrgent: true });
-		assert.equal((await loadAccount(user)).pauseReason, "Bounce rate of 22.00% over the last 7 days (limit 5.00%)");
+		assert.equal((await loadAccount(user)).pauseReason, "Bounce rate of 22.00% over the last 7 days (limit 10.00%)");
 		assert.deepEqual(await as(admin, () => m.admin.unblockAccountAction(String(user.accountId))), { ok: true });
 
 		await sendsAt(user, { at: new Date(), sent: 100, bounced: 1 });
 		await m.health.checkAccountHealth(user.accountId, { isUrgent: true });
-		assert.equal((await loadAccount(user)).status, "active", "1 bounce since, not 12 out of 150");
+		assert.equal((await loadAccount(user)).status, "active", "1 bounce since, not 111 out of 600");
 
-		await sendsAt(user, { at: new Date(), sent: 20, bounced: 10 });
+		await sendsAt(user, { at: new Date(), sent: 200, bounced: 100 });
 		await m.health.checkAccountHealth(user.accountId, { isUrgent: true });
 		const account = await loadAccount(user);
 		assert.deepEqual([account.status, account.pausedBy], ["paused", "rates"]);
-		assert.equal(account.pauseReason, "Bounce rate of 9.17% since the account was unblocked (limit 5.00%)");
+		assert.equal(account.pauseReason, "Bounce rate of 33.67% since the account was unblocked (limit 10.00%)");
 	});
 });
 
