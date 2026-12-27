@@ -751,7 +751,7 @@ describe("checks", () => {
 		await turnOn(user, automation.id);
 		await m.Automation.updateOne(
 			{ accountId: user.accountId, _id: automation.id, "steps._id": automation.steps[0].id },
-			{ $set: { "steps.$.stats.sent": 1000, "steps.$.stats.complained": 2 } }
+			{ $set: { "steps.$.stats.sent": 1000, "steps.$.stats.complained": 5 } }
 		);
 		assert.equal(await m.automations.recheckAutomation({ accountId: user.accountId, automationId: automation.id }), "pause");
 		const paused = await m.Automation.findOne({ accountId: user.accountId, _id: automation.id }).lean();
@@ -854,7 +854,7 @@ describe("new contacts in steps", () => {
 	test("over the pause level it turns itself off and its owner hears why; turned back on, the next step goes", async () => {
 		const user = await customer("steps-pause@example.com");
 		const automation = await liveAutomation(user);
-		await newContactEmails(user, { count: 1000, bounced: 30, automation });
+		await newContactEmails(user, { count: 1000, bounced: 90, automation });
 		const next = await addPeople(user, automation, 3, "after-pause");
 		await run(user, automation.id);
 		const { firstSend } = await loadAutomation(user, automation.id);
@@ -863,7 +863,7 @@ describe("new contacts in steps", () => {
 		assert.deepEqual([stopped.sent ?? 0, stopped.stopped], [0, "new contacts"]);
 		const paused = await loadAutomation(user, automation.id);
 		assert.deepEqual([paused.status, paused.pauseCode], ["off", "first_send"]);
-		assert.match(paused.pauseReason, /^The first 1000 new contacts had a bounce rate of 3\.00% \(limit 2\.50%\)\. Take out the contacts you can't vouch for/);
+		assert.match(paused.pauseReason, /^The first 1000 new contacts had a bounce rate of 9\.00% \(limit 8\.00%\)\. Take out the contacts you can't vouch for/);
 		assert.ok(await m.Alert.exists({ accountId: user.accountId, key: `automation-paused-${automation.id}` }), "its owner hears of it");
 		assert.equal((await m.Account.findById(user.accountId).lean()).status, "active", "not blocked");
 
@@ -877,7 +877,7 @@ describe("new contacts in steps", () => {
 	test("over the block level the account is blocked and it turns off", async () => {
 		const user = await customer("steps-block@example.com");
 		const automation = await liveAutomation(user);
-		await newContactEmails(user, { count: 1000, bounced: 60, automation });
+		await newContactEmails(user, { count: 1000, bounced: 120, automation });
 		await addPeople(user, automation, 2, "after-block");
 		await run(user, automation.id);
 		const { firstSend } = await loadAutomation(user, automation.id);

@@ -402,7 +402,7 @@ describe("a check during a send", () => {
 				email: `unclean-${index}@example.com`,
 				status: "bounced",
 				sentAt,
-				...(index < 20 ? { bouncedAt: sentAt } : {}),
+				...(index < 90 ? { bouncedAt: sentAt } : {}),
 			}))
 		);
 		assert.deepEqual(await as(admin, () => m.admin.releaseAccountHoldAction(String(user.accountId))), { ok: true, resumed: 1 });
@@ -834,11 +834,11 @@ describe("new contacts", () => {
 		assert.deepEqual(await as(user, () => m.campaigns.sendCampaign(second, {})), { ok: true });
 		assert.deepEqual((await loadCampaign(user, second)).firstSend.steps, [850, 1150, 1000], "its own 1,000, then 2,000, unless the account's lets fewer go");
 		await runBatches(jobsTo(published.slice(secondFrom), "send-batch"));
-		const bounced = await m.Message.find({ accountId: user.accountId, campaignId: second, status: "sent" }).limit(30).select({ _id: 1 }).lean();
+		const bounced = await m.Message.find({ accountId: user.accountId, campaignId: second, status: "sent" }).limit(84).select({ _id: 1 }).lean();
 		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: bounced.map(({ _id }) => _id) } }, { $set: { status: "bounced", bouncedAt: new Date() } });
 		await delivered(second);
 		const checked = await post(m.firstSendRoute, jobsTo(published.slice(secondFrom), "check-first-send")[0]);
-		assert.deepEqual([checked.paused, checked.sent, checked.bounced, checked.across.sent], [true, 850, 30, 2350], "3.5% of its own, 1.3% with the 1,500 before");
+		assert.deepEqual([checked.paused, checked.sent, checked.bounced, checked.across.sent], [true, 850, 84, 2350], "9.9% of its own, 3.6% with the 1,500 before");
 		assert.equal((await loadCampaign(user, second)).status, "paused");
 	});
 

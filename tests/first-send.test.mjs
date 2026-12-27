@@ -28,14 +28,14 @@ test("counted across the account, each step lets go the fewer of the send's own 
 });
 
 test("new contacts over a campaign's levels stop the rest", () => {
-	assert.equal(getFirstSendProblem({ sent: 240, bounced: 6 }), null, "2.5% is the pause limit");
-	assert.deepEqual(getFirstSendProblem({ sent: 240, bounced: 7 }), {
+	assert.equal(getFirstSendProblem({ sent: 1000, bounced: 80 }), null, "8% is the pause limit");
+	assert.deepEqual(getFirstSendProblem({ sent: 1000, bounced: 81 }), {
 		level: "pause",
 		metric: "bounce",
-		reason: "The first 240 new contacts had a bounce rate of 2.92% (limit 2.50%)",
+		reason: "The first 1000 new contacts had a bounce rate of 8.10% (limit 8.00%)",
 	});
-	assert.equal(getFirstSendProblem({ sent: 2000, complained: 2 }).level, "pause");
-	assert.equal(getFirstSendProblem({ sent: 2000, complained: 1 }), null, "one complaint");
+	assert.equal(getFirstSendProblem({ sent: 2000, complained: 9 }).level, "pause");
+	assert.equal(getFirstSendProblem({ sent: 500, complained: 4 }), null, "4 complaints, at 0.8%");
 	assert.equal(getFirstSendProblem({ sent: 0 }), null);
 });
 
@@ -171,19 +171,19 @@ describe("first sends in steps", () => {
 		const user = await setup("bought-list@example.com", { neverMailed: 3000 });
 		await as(user, () => m.campaigns.sendCampaign(user.campaignId, {}));
 		await runJobs();
-		await deliver(user, { bounced: 60 });
-		await m.Campaign.updateOne({ accountId: user.accountId, _id: user.campaignId }, { $inc: { "stats.bounced": 60 } });
+		await deliver(user, { bounced: 120 });
+		await m.Campaign.updateOne({ accountId: user.accountId, _id: user.campaignId }, { $inc: { "stats.bounced": 120 } });
 
 		const [check] = await runJobs({ checks: true });
 		assert.equal(check.result.blocked, true);
 		const paused = await campaignOf(user);
 		assert.equal(paused.status, "paused");
 		assert.equal(paused.pauseCode, "first_send_slice");
-		assert.equal(paused.pauseReason, "The first 1000 new contacts had a bounce rate of 6.00% (limit 5.00%). The rest of the new contacts weren't sent.");
+		assert.equal(paused.pauseReason, "The first 1000 new contacts had a bounce rate of 12.00% (limit 10.00%). The rest of the new contacts weren't sent.");
 		const account = await m.Account.findById(user.accountId).lean();
 		assert.deepEqual(
 			[account.status, account.pausedBy, account.pauseReason],
-			["paused", "slice", "The first 1000 new contacts had a bounce rate of 6.00% (limit 5.00%)"]
+			["paused", "slice", "The first 1000 new contacts had a bounce rate of 12.00% (limit 10.00%)"]
 		);
 		assert.equal(await count(user, "held"), 2000);
 
@@ -206,7 +206,7 @@ describe("first sends in steps", () => {
 		const user = await setup("blocked-midway@example.com", { neverMailed: 3000 });
 		await as(user, () => m.campaigns.sendCampaign(user.campaignId, {}));
 		await runJobs();
-		await deliver(user, { bounced: 60 });
+		await deliver(user, { bounced: 120 });
 		await m.blocks.blockAccount(user.accountId, { reason: "Review" });
 		skipPublished();
 
@@ -222,7 +222,7 @@ describe("first sends in steps", () => {
 		const user = await setup("warm-list@example.com", { neverMailed: 3000 });
 		await as(user, () => m.campaigns.sendCampaign(user.campaignId, {}));
 		await runJobs();
-		await deliver(user, { bounced: 30 });
+		await deliver(user, { bounced: 90 });
 
 		const emailsBefore = platformEmails.length;
 		const [check] = await runJobs({ checks: true });
@@ -231,9 +231,9 @@ describe("first sends in steps", () => {
 		assert.equal(paused.pauseCode, "first_send_slice");
 		assert.match(
 			paused.pauseReason,
-			/^The first 1000 new contacts had a bounce rate of 3.00% \(limit 2.50%\)\. The rest of the new contacts wait: clean the list .+ then resume to send the next step, checked like this one\.$/
+			/^The first 1000 new contacts had a bounce rate of 9.00% \(limit 8.00%\)\. The rest of the new contacts wait: clean the list .+ then resume to send the next step, checked like this one\.$/
 		);
-		assert.equal((await m.Account.findById(user.accountId).lean()).status, "active", "30 bounces don't block");
+		assert.equal((await m.Account.findById(user.accountId).lean()).status, "active", "90 bounces don't block");
 		const emails = platformEmails.slice(emailsBefore);
 		assert.deepEqual(emails.map(({ to, subject }) => [to, subject]), [[["warm-list@example.com"], "[MailCheap] Campaign paused"]]);
 		assert.equal(await count(user, "held"), 2000);
@@ -248,10 +248,10 @@ describe("first sends in steps", () => {
 
 		// Judged on its own emails: a bad next step holds the rest again, whatever the first one did.
 		assert.equal((await runJobs()).reduce((total, { result }) => total + result.sent, 0), 1000);
-		await deliver(user, { bounced: 30 });
+		await deliver(user, { bounced: 90 });
 		const [again] = await runJobs({ checks: true });
 		assert.equal(again.result.paused, true);
-		assert.match((await campaignOf(user)).pauseReason, /^The next 1000 new contacts had a bounce rate of 3\.00% \(limit 2\.50%\)\./);
+		assert.match((await campaignOf(user)).pauseReason, /^The next 1000 new contacts had a bounce rate of 9\.00% \(limit 8\.00%\)\./);
 		assert.equal(await count(user, "held"), 1000);
 
 		assert.deepEqual(await as(user, () => m.campaigns.resumeCampaign(user.campaignId)), { ok: true });
@@ -272,7 +272,7 @@ describe("first sends in steps", () => {
 		};
 		await as(user, () => m.campaigns.sendCampaign(user.campaignId, {}));
 		await runJobs();
-		await deliver(user, { bounced: 30 });
+		await deliver(user, { bounced: 90 });
 		const [check] = await runJobs({ checks: true });
 		assert.equal(check.result.paused, true);
 		assert.deepEqual((await campaignOf(user)).firstSend.steps, [1000, 3000, 6000]);
@@ -285,11 +285,11 @@ describe("first sends in steps", () => {
 		assert.deepEqual([second.result.released, second.result.step], [3000, 3]);
 		assert.equal(await count(user, "held"), 3000, "never the rest at once");
 
-		// 90 bounces are 3% of this step, though 1.5% of what went out since the resume: each step stands on its own.
-		await settleQueued({ bounced: 90 });
+		// 270 bounces are 9% of this step, though 4.5% of what went out since the resume: each step stands on its own.
+		await settleQueued({ bounced: 270 });
 		const [third] = await runJobs({ checks: true });
 		assert.equal(third.result.paused, true);
-		assert.match((await campaignOf(user)).pauseReason, /^The next 3000 new contacts had a bounce rate of 3\.00% \(limit 2\.50%\)\./);
+		assert.match((await campaignOf(user)).pauseReason, /^The next 3000 new contacts had a bounce rate of 9\.00% \(limit 8\.00%\)\./);
 		assert.equal(await count(user, "held"), 3000);
 		skipPublished();
 	});
@@ -363,7 +363,7 @@ describe("first sends in steps", () => {
 		assert.equal(waits?.title, "A first send waits for its results", "the admin page shows it");
 		assert.ok(!platformEmails.slice(emailsBefore).some(({ subject }) => subject.endsWith("A first send waits for its results")), "the support agent takes it first");
 		assert.equal(await count(late, "held"), 500);
-		await deliver(late, { bounced: 60, count: 200 });
+		await deliver(late, { bounced: 120, count: 200 });
 		assert.equal((await runCheck(late)).blocked, true, "judged on what came back once half of it did");
 
 		const slow = await start("slow-results@example.com");
@@ -413,7 +413,7 @@ describe("first sends in steps", () => {
 		await as(user, () => m.campaigns.sendCampaign(user.campaignId, {}));
 		await runJobs();
 		assert.equal((await campaignOf(user)).status, "sending", "its next step waits");
-		const sent = await m.Message.find({ accountId: user.accountId, campaignId: user.campaignId, status: "sent" }).limit(60).lean();
+		const sent = await m.Message.find({ accountId: user.accountId, campaignId: user.campaignId, status: "sent" }).limit(110).lean();
 		const bounce = (message) =>
 			m.events.handleEmailEvent({
 				type: "bounce",
@@ -424,13 +424,13 @@ describe("first sends in steps", () => {
 				email: message.email,
 				emails: [message.email],
 			});
-		for (const message of sent.slice(0, 26)) await bounce(message);
+		for (const message of sent.slice(0, 81)) await bounce(message);
 		const paused = await campaignOf(user);
-		assert.deepEqual([paused.status, paused.pauseCode], ["paused", "high_rates"], "26 bounces of its 1,000 sent pass the pause level, before any check ran");
+		assert.deepEqual([paused.status, paused.pauseCode], ["paused", "high_rates"], "81 bounces of its 1,000 sent pass the pause level, before any check ran");
 		assert.equal((await m.Account.findById(user.accountId).lean()).status, "active");
 
 		assert.deepEqual(await as(user, () => m.campaigns.resumeCampaign(user.campaignId)), { ok: true });
-		for (const message of sent.slice(26)) await bounce(message);
+		for (const message of sent.slice(81)) await bounce(message);
 		const account = await m.Account.findById(user.accountId).lean();
 		assert.deepEqual([account.status, account.pausedBy], ["paused", "campaign"], "resumed, it goes on until the block level, which blocks the account");
 		skipPublished();

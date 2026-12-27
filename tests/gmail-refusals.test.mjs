@@ -149,21 +149,21 @@ describe("a send Gmail refuses as unsolicited", () => {
 
 	after(() => app?.stop());
 
-	test("over 2%, with 10 at least, it pauses at its next batch: its owner hears why, and the admins on Telegram", async () => {
+	test("over 2%, with 20 at least, it pauses at its next batch: its owner hears why, and the admins on Telegram", async () => {
 		const send = await sending("refused-list@example.com", 1000);
 		await runJobs(send, "send-batch", 2);
-		await refuse(send, 9);
+		await refuse(send, 19);
 		await runJobs(send, "send-batch", 1);
-		assert.equal((await campaignOf(send)).status, "sending", "9 refusals, at 9% of 100, are under the minimum");
+		assert.equal((await campaignOf(send)).status, "sending", "19 refusals, at 19% of 100, are under the minimum");
 
 		const before = { emails: platformEmails.length, telegram: telegramMessages.length };
 		// A refusal is counted as it comes in, so the send pauses at once.
 		const [again] = await withEnv(TELEGRAM, () => refuse(send, 2));
 		await runJobs(send, "send-batch", 1);
 		const paused = await campaignOf(send);
-		assert.deepEqual([paused.status, paused.pauseCode, paused.stats.sent, paused.stats.refused], ["paused", "high_rates", 150, 11]);
+		assert.deepEqual([paused.status, paused.pauseCode, paused.stats.sent, paused.stats.refused], ["paused", "high_rates", 150, 21]);
 		assert.match(paused.pauseReason, PAUSE_REASON);
-		assert.match(paused.pauseReason, /^Refusal rate of 6\.67%/, "10 of 150, as the 10th came in");
+		assert.match(paused.pauseReason, /^Refusal rate of 13\.33%/, "20 of 150, as the 20th came in");
 		assert.equal((await accountOf(send)).status, "active");
 
 		const emails = platformEmails.slice(before.emails).map(({ to, subject }) => [to[0], subject]);
@@ -176,7 +176,7 @@ describe("a send Gmail refuses as unsolicited", () => {
 		assert.match(alert.occurrences[0].detail, new RegExp(`^refused-list \\(refused-list\\.mailcheapmail\\.com\\), account ${send.accountId}, campaign ${send.campaignId}: Refusal rate`));
 
 		await refuse(send, 1, { messages: [await m.Message.findOne({ accountId: send.accountId, _id: again._id }).lean()] });
-		assert.equal((await campaignOf(send)).stats.refused, 11, "the same refusal delivered twice counts once");
+		assert.equal((await campaignOf(send)).stats.refused, 21, "the same refusal delivered twice counts once");
 	});
 
 	// The send waits for an admin: its owner reads that a person takes a look, the admins why, and only their release sends
@@ -206,7 +206,7 @@ describe("a send Gmail refuses as unsolicited", () => {
 		await runJobs(send, "send-batch", 1);
 		assert.equal((await campaignOf(send)).stats.refused, 100);
 		await assertHeld(send, /^Refusal rate of 12\.50% on this campaign \(limit 5\.00%\)$/);
-		assert.equal((await adminAlert(send)).count, 1, "its pause at the 10th told the admins first");
+		assert.equal((await adminAlert(send)).count, 1, "its pause at the 20th told the admins first");
 
 		await release(send);
 		await runJobs(send);
@@ -218,8 +218,8 @@ describe("a send Gmail refuses as unsolicited", () => {
 	test("resumed by its owner after a pause, refusals that go on past 5% hold it for an admin", async () => {
 		const send = await sending("resumed-refused@example.com", 600);
 		await runJobs(send, "send-batch", 4);
-		await refuse(send, 10);
-		assert.deepEqual([(await campaignOf(send)).status, (await campaignOf(send)).pauseCode], ["paused", "high_rates"], "10 of 200");
+		await refuse(send, 20);
+		assert.deepEqual([(await campaignOf(send)).status, (await campaignOf(send)).pauseCode], ["paused", "high_rates"], "20 of 200");
 
 		send.from = published.length;
 		assert.deepEqual(await as(send.user, () => m.campaigns.resumeCampaign(send.campaignId)), { ok: true });

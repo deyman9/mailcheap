@@ -18,7 +18,7 @@ export const metadata = getHelpPageMetadata("sending");
 const EXAMPLE_LIST = 9_335;
 
 export default function SendingPage() {
-	const { pause } = LIMITS;
+	const { pause, block } = LIMITS;
 	const [firstStep, secondStep] = FIRST_SEND.steps;
 	const exampleSteps = getFirstSendSteps(EXAMPLE_LIST);
 
@@ -220,8 +220,9 @@ export default function SendingPage() {
 				refusals (at least {pause.minRefusals}) or {formatPercent(pause.unsubscribeRate)} unsubscribes (at least{" "}
 				{pause.minUnsubscribes}), the rest waits for you. Resuming sends it in steps the size of the second one,
 				each checked the same way on its own emails before the next goes out, so a list you cleaned goes on step by step and
-				never all at once. Far over the refusal rate, a person takes a look before the rest goes out instead, and far over the
-				bounce or complaint rates, your account is blocked.{" "}
+				never all at once. Far over the refusal rate, a person takes a look before the rest goes out instead, and past{" "}
+				{formatPercent(block.bounceRate)} hard bounces (at least {block.minBounces}) or {formatPercent(block.complaintRate)}{" "}
+				complaints (at least {block.minComplaints}), your account is blocked.{" "}
 				<Link href={getHelpHref("deliverability", "pauses")}>When a send pauses</Link>
 			</p>
 
