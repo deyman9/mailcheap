@@ -122,7 +122,7 @@ describe("which alerts reach Telegram", () => {
 			"gmail-backoff:6a0000000000000000000002",
 			`account-blocked-by-admin:${ACCOUNT_ID}:1792000000000`,
 			"shared-sender-waiting:6a0000000000000000000002",
-			// Unsubscribes only pause a send or warn its owner, who acts on it.
+			// Unsubscribes only warn their account's owner, who acts on it.
 			"unsubscribe-rate:6a0000000000000000000003",
 			"something-new:1",
 		];

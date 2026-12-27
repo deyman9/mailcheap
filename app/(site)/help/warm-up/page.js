@@ -47,8 +47,8 @@ export default function WarmupPage() {
 				steps: {formatNumber(firstStep.min)} of them first, picked at random, then {formatPercent(secondStep.share)} more, then the
 				rest. Each step goes at least {wait} after the one before, once all its emails are out and nearly all of them have been
 				delivered, bounced or refused, or {formatPercent(FIRST_SEND.minResultsShare)} of them{" "}
-				{formatCount(FIRST_SEND.resultsWaitMinutes, "minute")} after they went out, and only if they have few bounces, complaints and
-				refusals. Most bounces come back within minutes, so a list with bad addresses stops after its first{" "}
+				{formatCount(FIRST_SEND.resultsWaitMinutes, "minute")} after they went out, and only if they have few bounces and
+				complaints. Most bounces come back within minutes, so a list with bad addresses stops after its first{" "}
 				{formatNumber(firstStep.min)} emails, before it hurts your sending reputation.
 			</p>
 			<table>

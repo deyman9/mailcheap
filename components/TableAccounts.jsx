@@ -131,8 +131,8 @@ function Health({ health }) {
 		<span className="text-xs">
 			<Rate value={health.bounceRate} limit={LIMITS.pause.bounceRate} /> bounces ·{" "}
 			<Rate value={health.complaintRate} limit={LIMITS.pause.complaintRate} digits={3} /> complaints ·{" "}
-			<Rate value={health.refusalRate} limit={LIMITS.pause.refusalRate} /> refusals ·{" "}
-			<Rate value={health.unsubscribeRate} limit={LIMITS.pause.unsubscribeRate} /> unsubscribes
+			<Rate value={health.refusalRate} limit={LIMITS.warn.refusalRate} /> refusals ·{" "}
+			<Rate value={health.unsubscribeRate} limit={LIMITS.warn.unsubscribeRate} /> unsubscribes
 		</span>
 	);
 }

@@ -191,7 +191,7 @@ describe("per-account events", () => {
 		assert.equal(state.reinstated.includes(resumed.ses.tenantArn), false, "only SES pauses need SES to reinstate");
 	});
 
-	test("unsubscribes pause a send still going out and warn the owner over 7 days, the admin page shows both, and nothing blocks", async () => {
+	test("unsubscribes never pause a send still going out: they warn the owner over 7 days, the admin page shows it, and nothing blocks", async () => {
 		const user = await customer("leaving@example.com", "leaving");
 		await sentMessages(user, 1000, (index) => (index < 24 ? { unsubscribedAt: new Date() } : {}));
 		const campaign = await m.Campaign.create({
@@ -222,25 +222,27 @@ describe("per-account events", () => {
 		assert.equal(response.status, 200);
 		await flushAfter();
 
-		const paused = await m.Campaign.findOne({ accountId: user.accountId, _id: campaign._id }).lean();
-		assert.equal(paused.status, "paused");
-		assert.equal(paused.pauseCode, "high_rates", "its owner can resume it");
-		assert.equal(paused.pauseReason, "Unsubscribe rate of 2.50% on this campaign (limit 2.00%). Check that these contacts expect your emails before you resume.");
+		const going = await m.Campaign.findOne({ accountId: user.accountId, _id: campaign._id }).lean();
+		assert.deepEqual([going.status, going.pauseCode, going.stats.unsubscribed], ["sending", undefined, 25], "2.50% of its readers left, and it goes on");
+		const left = await m.Contact.findOne({ accountId: user.accountId, _id: reader._id }).lean();
+		assert.deepEqual([left.status, left.unsubscribedAt instanceof Date], ["unsubscribed", true], "the reader who left is recorded");
 
 		const account = await m.Account.findById(user.accountId).lean();
 		assert.equal(account.status, "active", "unsubscribes never block");
 		assert.ok(Math.abs(account.health.unsubscribeRate - 25 / 1001) < 1e-9);
 		const emails = platformEmails.slice(before.emails);
 		assert.deepEqual(emails.filter(({ to }) => to.includes("leaving@example.com")).map(({ subject }) => subject).sort(), [
-			"[MailCheap] Campaign paused",
 			"[MailCheap] Unsubscribes are high",
 		]);
 		const warning = emails.find(({ subject }) => subject === "[MailCheap] Unsubscribes are high");
 		assert.match(warning.text, /Unsubscribe rate of 2\.50% over the last 7 days \(limit 2\.00%\)\. Nothing is paused: check that your contacts expect your emails\./);
 		assert.equal(emails.some(({ to }) => to.includes("admin@example.com")), false, "only on the admin page");
 		assert.equal(telegramMessages.length, before.telegram);
-		const shown = await m.Alert.find({ accountId: null, key: { $in: [`unsubscribe-rate:${campaign._id}`, `unsubscribe-rate:${user.accountId}`] } }).lean();
-		assert.deepEqual(shown.map(({ title }) => title).sort(), ["A campaign paused over its unsubscribes", "An account's readers unsubscribe a lot"]);
+		const shown = await m.Alert.find({ accountId: null, key: /^unsubscribe-rate:/ }).lean();
+		assert.deepEqual(
+			shown.map(({ key, title }) => [key, title]),
+			[[`unsubscribe-rate:${user.accountId}`, "An account's readers unsubscribe a lot"]]
+		);
 	});
 
 	test("SES pausing a tenant blocks its account; enabling it again doesn't, and unblocking reinstates the tenant", async () => {

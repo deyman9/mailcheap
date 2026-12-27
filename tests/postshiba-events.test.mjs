@@ -103,7 +103,7 @@ test("PostShiba's events take the one event shape, with the account and message 
 	assert.deepEqual([spoofed.accountId, spoofed.messageId], [null, null]);
 });
 
-test("a mailbox provider refusing an email as spam counts against its send, unless it's over the sending IP, a blocklist or the domain's reputation", () => {
+test("a mailbox provider refusing an email as spam counts as a refusal, unless it's over the sending IP, a blocklist or the domain's reputation", () => {
 	const plan = (event, fields) =>
 		getEventPlan(normalizePostshibaEvent(postshibaEvent(event, { email: "reader@gmail.com", bounce_classification: "Reputation", ...fields })));
 	const blocked = (reason, fields) => plan("bounce", { type: "blocked", reason, ...fields });
@@ -111,14 +111,14 @@ test("a mailbox provider refusing an email as spam counts against its send, unle
 		"550 5.7.1 [192.0.2.10] Gmail has detected that this message is likely unsolicited mail. To reduce the amount of spam sent to Gmail, this message has been blocked.";
 
 	const unsolicited = blocked(gmailWords);
-	assert.deepEqual(withRefusal(unsolicited, "reader@gmail.com").firsts, [{ field: "refusedAt", stat: "refused" }]);
+	assert.deepEqual(withRefusal(unsolicited, "reader@gmail.com").firsts, [{ field: "softBouncedAt" }, { field: "refusedAt", stat: "refused" }]);
 	assert.deepEqual([unsolicited.isRefusal, unsolicited.suppression, unsolicited.status], [true, null, null], "the contact stays as it is, the email sent");
 	assert.match(unsolicited.error, /^Soft bounce: Reputation, 550 5\.7\.1/);
 	for (const reason of ["spam message rejected. Error code: 0000", "Message rejected due to possible spam content", "This message was classified as SPAM"]) {
 		assert.equal(blocked(reason, { email: "reader@mail.ru" }).isRefusal, true, reason);
 	}
 	const ownServer = blocked(gmailWords, { email: "reader@example.org" });
-	assert.deepEqual([ownServer.isRefusal, ownServer.firsts, ownServer.serverRefusal], [false, [], null], "any server can answer with Gmail's words");
+	assert.deepEqual([ownServer.isRefusal, ownServer.firsts, ownServer.serverRefusal], [false, [{ field: "softBouncedAt" }], null], "any server can answer with Gmail's words");
 
 	for (const [reason, email] of [
 		["550 5.7.1 Service unavailable; client host [192.0.2.10] blocked using Spamhaus. To request removal from this list see the spam FAQ"],
@@ -127,13 +127,13 @@ test("a mailbox provider refusing an email as spam counts against its send, unle
 		["550 5.7.1 Unfortunately, messages from [192.0.2.10] weren't sent. Part of their network is on our block list (S3150).", "reader@hotmail.com"],
 	]) {
 		const servers = blocked(reason, email && { email });
-		assert.deepEqual([servers.isRefusal, servers.firsts], [false, []], reason);
+		assert.deepEqual([servers.isRefusal, servers.firsts], [false, [{ field: "softBouncedAt" }]], reason);
 		assert.ok(servers.serverRefusal?.endsWith(reason), `MailCheap's servers, for the admins: ${reason}`);
 	}
 	assert.equal(blocked("550 5.7.1 Your IP is listed on a blocklist", { email: "reader@example.org" }).serverRefusal, null, "only a mailbox provider's");
 	for (const reason of ["Unauthenticated mail not allowed from this range to protected domain, nonspam senders request whitelisting", "550 5.2.2 The recipient's mailbox is full"]) {
 		const notCounted = blocked(reason);
-		assert.deepEqual([notCounted.isRefusal, notCounted.firsts, notCounted.serverRefusal], [false, [], null], reason);
+		assert.deepEqual([notCounted.isRefusal, notCounted.firsts, notCounted.serverRefusal], [false, [{ field: "softBouncedAt" }], null], reason);
 	}
 	const rateLimited = plan("deferred", {
 		reason: "421 4.7.28 Gmail has detected an unusual rate of mail originating from your DKIM domain. To protect our users from spam, mail sent from your domain has been temporarily rate limited.",

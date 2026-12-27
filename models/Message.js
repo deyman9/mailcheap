@@ -47,7 +47,10 @@ const messageSchema = new mongoose.Schema(
 		clickedLinks: { type: [String], default: undefined },
 		bouncedAt: Date,
 		complainedAt: Date,
-		// Their inbox refused it as spam (lib/email-event-rules.js): it stays sent, and counts against its send.
+		// Their server refused it for a reason that isn't about the address, like a full mailbox, a blocklist or its content:
+		// it stays sent, and has its result.
+		softBouncedAt: Date,
+		// Their inbox refused it as spam (lib/email-event-rules.js): it stays sent, and only counts in its account's check.
 		refusedAt: Date,
 		// They unsubscribed through it: the latest issue they got, for an unsubscribe link or their mail app's button
 		// (app/api/unsubscribe), or the email the provider's own unsubscribe names (lib/email-events.js).

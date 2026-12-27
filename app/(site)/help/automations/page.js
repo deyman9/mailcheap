@@ -216,8 +216,8 @@ export default function AutomationsPage() {
 				<Link href={getHelpHref("sending", "first-send")}>first send</Link>. Your account&apos;s first{" "}
 				{formatNumber(firstStep.max)} new contacts in {formatCount(FIRST_SEND.accountDays, "day")}, issues and automations
 				together, get them as they come. Past that, each next step, of {formatNumber(secondStep.min)} to{" "}
-				{formatNumber(secondStep.max)} people, waits until the emails before it have their results and few of them bounced, were
-				marked as spam or were refused. People who got an issue or an automation email from you aren&apos;t new, and people who
+				{formatNumber(secondStep.max)} people, waits until the emails before it have their results and few of them bounced or
+				were marked as spam. People who got an issue or an automation email from you aren&apos;t new, and people who
 				signed up on your forms in the last {formatCount(LIMITS.signupDays, "day")} get theirs at once, like a welcome email.
 			</p>
 			<p>

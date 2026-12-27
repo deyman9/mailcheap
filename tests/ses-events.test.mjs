@@ -73,7 +73,7 @@ test("hard bounces suppress the bounced address and mark contacts bounced", () =
 	assert.equal(plan.error, "Hard bounce: General, smtp; 550 5.1.1 unknown");
 });
 
-test("soft bounces only record the reason", () => {
+test("soft bounces only record when and why: a result, with no stat of its own", () => {
 	for (const bounceType of ["Transient", "Undetermined"]) {
 		const plan = getSesEventPlan(
 			sesEvent("Bounce", {
@@ -82,7 +82,7 @@ test("soft bounces only record the reason", () => {
 				bouncedRecipients: [{ emailAddress: "reader@example.com" }],
 			})
 		);
-		assert.deepEqual(plan.firsts, []);
+		assert.deepEqual(plan.firsts, [{ field: "softBouncedAt" }]);
 		assert.equal(plan.status, null);
 		assert.equal(plan.suppression, null);
 		assert.equal(plan.error, "Soft bounce: MailboxFull");
