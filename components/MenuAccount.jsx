@@ -288,7 +288,7 @@ function FormTrust({ accountId, email, onDone }) {
 				<DialogTitle>Trust its sends?</DialogTitle>
 				<DialogDescription>
 					{email ?? "This account"} sends without waiting for you: the review of who sends and the checks during a send never
-					hold it again, and what waits for you now goes on. The content check, bounces, complaints and refusals still stop it.
+					hold it again, and what waits for you now goes on. The content check, bounces and complaints still stop it.
 				</DialogDescription>
 			</DialogHeader>
 			<DialogFooter>

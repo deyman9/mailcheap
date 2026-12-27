@@ -188,7 +188,7 @@ export default function SendingPage() {
 				</li>
 				<li>
 					<strong>{formatPercent(secondStep.share)} more go once the first ones&apos; results are in</strong>, between{" "}
-					{formatNumber(secondStep.min)} and {formatNumber(secondStep.max)}, if their bounces, complaints and refusals are low.
+					{formatNumber(secondStep.min)} and {formatNumber(secondStep.max)}, if their bounces and complaints are low.
 				</li>
 				<li>
 					<strong>The rest go once those results are in too</strong>, if they still are.
@@ -215,14 +215,12 @@ export default function SendingPage() {
 				issues&apos;.
 			</p>
 			<p>
-				If the new contacts so far get more than {formatPercent(pause.bounceRate)} hard bounces (at least {pause.minBounces}),{" "}
-				{formatPercent(pause.complaintRate)} complaints (at least {pause.minComplaints}), {formatPercent(pause.refusalRate)}{" "}
-				refusals (at least {pause.minRefusals}) or {formatPercent(pause.unsubscribeRate)} unsubscribes (at least{" "}
-				{pause.minUnsubscribes}), the rest waits for you. Resuming sends it in steps the size of the second one,
-				each checked the same way on its own emails before the next goes out, so a list you cleaned goes on step by step and
-				never all at once. Far over the refusal rate, a person takes a look before the rest goes out instead, and past{" "}
-				{formatPercent(block.bounceRate)} hard bounces (at least {block.minBounces}) or {formatPercent(block.complaintRate)}{" "}
-				complaints (at least {block.minComplaints}), your account is blocked.{" "}
+				If the new contacts so far get more than {formatPercent(pause.bounceRate)} hard bounces (at least {pause.minBounces}) or{" "}
+				{formatPercent(pause.complaintRate)} complaints (at least {pause.minComplaints}), the rest waits for you. Resuming sends it
+				in steps the size of the second one, each checked the same way on its own emails before the next goes out, so a list you
+				cleaned goes on step by step and never all at once. Past {formatPercent(block.bounceRate)} hard bounces (at least{" "}
+				{block.minBounces}) or {formatPercent(block.complaintRate)} complaints (at least {block.minComplaints}), your account is
+				blocked. Unsubscribes and refusals never stop a step.{" "}
 				<Link href={getHelpHref("deliverability", "pauses")}>When a send pauses</Link>
 			</p>
 
@@ -232,7 +230,7 @@ export default function SendingPage() {
 				sent stays sent. Resume sends the rest, after checking your account again.
 			</p>
 			<p>
-				MailCheap pauses a send by itself when too many of its emails bounce, get marked as spam or are refused by inboxes.{" "}
+				MailCheap pauses a send by itself when too many of its emails bounce or get marked as spam.{" "}
 				<Link href={getHelpHref("deliverability", "pauses")}>Bounces, complaints and pauses</Link>
 			</p>
 

@@ -436,7 +436,7 @@ describe("first sends in steps", () => {
 		skipPublished();
 	});
 
-	test("inboxes refusing a step's emails as spam count like bounces: a refusal is a result, and far too many hold the send for an admin, never block the account", async () => {
+	test("inboxes refusing a step's emails as spam never stop the next one: a refusal is a result, and its step goes on, readers who left it included", async () => {
 		const user = await setup("refused-list@example.com", { neverMailed: 3000 });
 		await as(user, () => m.campaigns.sendCampaign(user.campaignId, {}));
 		await runJobs();
@@ -444,18 +444,23 @@ describe("first sends in steps", () => {
 		const refused = await m.Message.find({ accountId: user.accountId, campaignId: user.campaignId, status: "sent" }).select({ _id: 1 }).lean();
 		assert.equal(refused.length, 60);
 		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: refused.map(({ _id }) => _id) } }, { $set: { refusedAt: new Date() } });
+		const delivered = await m.Message.find({ accountId: user.accountId, campaignId: user.campaignId, status: "delivered" }).limit(100).select({ _id: 1 }).lean();
+		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: delivered.map(({ _id }) => _id) } }, { $set: { unsubscribedAt: new Date() } });
 
 		const [check] = await runJobs({ checks: true });
-		assert.deepEqual([check.result.held, check.result.pending, check.result.refused], [true, 0, 60], "refused emails stay sent, with their result in");
+		assert.deepEqual(
+			[check.result.released, check.result.pending, check.result.refused, check.result.unsubscribed],
+			[1000, 0, 60, 100],
+			"refused emails stay sent, with their result in, and 6% refused and 10% gone let the next step go"
+		);
 		const campaign = await campaignOf(user);
-		assert.deepEqual([campaign.status, campaign.pauseCode], ["paused", "send_review"]);
-		assert.equal(campaign.sendCheck.holdReason, "The first 1000 new contacts had a refusal rate of 6.00% (limit 5.00%)");
-		assert.equal((await m.Account.findById(user.accountId).lean()).status, "active", "refusals never block the account");
-		assert.equal(await count(user, "held"), 2000);
+		assert.deepEqual([campaign.status, campaign.pauseCode, campaign.firstSend.step], ["sending", undefined, 2]);
+		assert.equal((await m.Account.findById(user.accountId).lean()).status, "active");
+		assert.equal(await count(user, "held"), 1000);
 		skipPublished();
 	});
 
-	test("refusals stop a send as they come in: the email stays sent, and its contact as it is", async () => {
+	test("refusals never stop a send as they come in: the email stays sent, and its contact as it is", async () => {
 		const refuse = (message) =>
 			m.events.handleEmailEvent({
 				type: "bounce",
@@ -475,15 +480,9 @@ describe("first sends in steps", () => {
 		};
 
 		const alone = await start("refused-live@example.com");
-		for (const message of alone.sent.slice(0, 20)) await refuse(message);
-		assert.equal((await campaignOf(alone)).status, "sending", "20 of its 1,000 sent: 2.00%, the limit");
-		await refuse(alone.sent[20]);
-		const paused = await campaignOf(alone);
-		assert.deepEqual([paused.status, paused.pauseCode, paused.stats.refused], ["paused", "high_rates", 21]);
-		assert.match(
-			paused.pauseReason,
-			/^Refusal rate of 2\.10% on this campaign \(limit 2\.00%\)\. Inboxes like Gmail refuse emails they read as unsolicited: check that these contacts asked for your emails/
-		);
+		for (const message of alone.sent) await refuse(message);
+		const going = await campaignOf(alone);
+		assert.deepEqual([going.status, going.pauseCode, going.stats.refused], ["sending", undefined, 60], "60 of its 1,000 sent");
 		const message = await m.Message.findOne({ accountId: alone.accountId, _id: alone.sent[0]._id }).lean();
 		assert.deepEqual([message.status, message.refusedAt instanceof Date], ["sent", true], "the email stays sent");
 		assert.equal((await m.Contact.findOne({ accountId: alone.accountId, _id: message.contactId }).lean()).status, "active", "and its contact as it is");

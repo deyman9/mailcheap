@@ -5,13 +5,12 @@ import { BLOCKED_PLAN_DAYS } from "@/lib/account-state";
 import { LIMITS, getEmailProviderId, isCloud } from "@/lib/config";
 import { formatCount, formatPercent } from "@/lib/format";
 import { getHelpHref, getHelpPageMetadata } from "@/lib/help";
-import { REVIEW_REPLY_HOURS } from "@/lib/review-reply";
 import { ACCOUNT_CHECK_DAYS } from "@/lib/sending-rules";
 
 export const metadata = getHelpPageMetadata("deliverability");
 
 export default function DeliverabilityPage() {
-	const { pause, hold, block } = LIMITS;
+	const { pause, block, warn } = LIMITS;
 
 	return (
 		<ArticleHelp slug="deliverability">
@@ -33,42 +32,28 @@ export default function DeliverabilityPage() {
 			<p>
 				Some inboxes, like Gmail and Mail.ru, refuse an email they read as unwanted, which mostly happens when many readers on a
 				list never signed up for it: a list whose readers signed up for your newsletter almost never gets one. The contact stays
-				as it is, and a refusal from a mailbox provider like these counts toward the levels below, and never blocks your account.
-				Refusals about MailCheap&apos;s own sending servers, or that an inbox gives many senders at once, never count against you:
-				MailCheap takes care of those.
+				as it is, and refusals never pause a send or block your account. More than {formatPercent(warn.refusalRate)} from mailbox
+				providers like these (at least {warn.minRefusals}) over your last {ACCOUNT_CHECK_DAYS} days gets you an email, so you can
+				check where your contacts came from. Refusals about MailCheap&apos;s own sending servers, or that an inbox gives many
+				senders at once, never count against you: MailCheap takes care of those.
 			</p>
 
 			<h2 id="unsubscribes">Unsubscribes</h2>
 			<p>
-				A few readers unsubscribe from every issue, but many at once usually mean a list that didn&apos;t expect your emails.
-				Unsubscribes count toward a send&apos;s pause below, and more than {formatPercent(pause.unsubscribeRate)} (at least{" "}
-				{pause.minUnsubscribes}) over your last {ACCOUNT_CHECK_DAYS} days gets you an email. They never block your account.
+				A reader who unsubscribes never gets another issue of that newsletter. A few leave every issue, but many at once usually
+				mean a list that didn&apos;t expect your emails: more than {formatPercent(warn.unsubscribeRate)} (at least{" "}
+				{warn.minUnsubscribes}) over your last {ACCOUNT_CHECK_DAYS} days gets you an email. Unsubscribes never pause a send or
+				block your account.
 			</p>
 
 			<h2 id="pauses">When a send pauses</h2>
 			<p>
 				A campaign pauses by itself when more than {formatPercent(pause.bounceRate)} of its emails hard bounce (at least{" "}
-				{pause.minBounces}), more than {formatPercent(pause.complaintRate)} are marked as spam (at least {pause.minComplaints}),
-				more than {formatPercent(pause.refusalRate)} are refused (at least {pause.minRefusals}) or more than{" "}
-				{formatPercent(pause.unsubscribeRate)} of its readers unsubscribe (at least {pause.minUnsubscribes}), counted as each one
-				comes in, and
-				you get an email about it, which the bell in the dashboard shows too, with a link to the campaign. Emails already sent stay
-				sent. Look at the campaign&apos;s report: if you know why, resume it from its page to send the rest. Once resumed, only the
-				block level below stops it again.{" "}
+				{pause.minBounces}) or more than {formatPercent(pause.complaintRate)} are marked as spam (at least {pause.minComplaints}),
+				counted as each one comes in, and you get an email about it, which the bell in the dashboard shows too, with a link to the
+				campaign. Emails already sent stay sent. Look at the campaign&apos;s report: if you know why, resume it from its page to send
+				the rest. Once resumed, only the block level below stops it again.{" "}
 				<Link href={getHelpHref("notifications")}>Notifications</Link>
-			</p>
-			<p>
-				When more than {formatPercent(hold.refusalRate)} of its emails are refused (at least {hold.minRefusals}),{" "}
-				{isCloud()
-					? `a person at MailCheap takes a look before the rest goes out instead, even when it paused already, and we typically reply within ${REVIEW_REPLY_HOURS} hours.`
-					: "an admin of this server takes a look before the rest goes out instead, even when it paused already, and lets it go on from the admin page."}{" "}
-				The campaign&apos;s page says it&apos;s in review, and you get an email.
-				{isCloud() && (
-					<>
-						{" "}
-						<Link href={getHelpHref("sending", "in-review")}>A look during a send</Link>
-					</>
-				)}
 			</p>
 			<p>
 				An automation turns off the same way, counting all of its emails, and you get an email saying why: turn it back on from its

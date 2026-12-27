@@ -803,8 +803,8 @@ describe("new contacts in steps", () => {
 	}
 
 	// The account's emails to new contacts from `at`, as they were written then: an automation's first step, or another send's
-	// (kind campaign). bounced of them bounced, the others delivered.
-	async function newContactEmails(user, { count, bounced = 0, at = new Date(Date.now() - 40 * MINUTE_MS), automation = null, kind = "automation" }) {
+	// (kind campaign). bounced of them bounced and the others were delivered; refused were refused, unsubscribed left.
+	async function newContactEmails(user, { count, bounced = 0, refused = 0, unsubscribed = 0, at = new Date(Date.now() - 40 * MINUTE_MS), automation = null, kind = "automation" }) {
 		const stored = automation && (await loadAutomation(user, automation.id));
 		await m.Message.collection.insertMany(
 			Array.from({ length: count }, (_, index) => ({
@@ -819,6 +819,8 @@ describe("new contacts in steps", () => {
 				status: index < bounced ? "bounced" : "delivered",
 				sentAt: at,
 				...(index < bounced ? { bouncedAt: at } : { deliveredAt: at }),
+				...(index < refused && { refusedAt: at }),
+				...(index < unsubscribed && { unsubscribedAt: at }),
 				createdAt: at,
 				updatedAt: at,
 			}))
@@ -849,6 +851,20 @@ describe("new contacts in steps", () => {
 			[true, true, true, true, true],
 			"they count in its steps"
 		);
+	});
+
+	test("whatever inboxes refused and however many left, the next step goes and nothing holds the account", async () => {
+		const user = await customer("steps-refused@example.com");
+		const automation = await liveAutomation(user);
+		await newContactEmails(user, { count: 1000, refused: 600, unsubscribed: 600, automation });
+		await addPeople(user, automation, 3, "after-refusals");
+		await run(user, automation.id);
+		const { firstSend } = await loadAutomation(user, automation.id);
+
+		assert.equal((await run(user, automation.id, new Date(firstSend.checkAt.getTime() + MINUTE_MS))).sent, 3);
+		assert.equal((await loadAutomation(user, automation.id)).status, "on");
+		const account = await m.Account.findById(user.accountId).lean();
+		assert.deepEqual([account.status, account.sendingHold?.at], ["active", undefined]);
 	});
 
 	test("over the pause level it turns itself off and its owner hears why; turned back on, the next step goes", async () => {
